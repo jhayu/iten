@@ -1,7 +1,100 @@
-# Tauri + SvelteKit + TypeScript
+<div align="center">
+  <img src="./static/logo.svg" alt="I·TEN Logo" width="260" />
 
-This template should help get you started developing with Tauri, SvelteKit and TypeScript in Vite.
+  <h1>I·TEN</h1>
+  <p><strong>Лёгкий неофициальный десктоп-клиент для SpaceTen</strong></p>
 
-## Recommended IDE Setup
+  <p>
+      <img src="https://img.shields.io/badge/Tauri-v2-24C8D8?style=flat-square\&logo=tauri\&logoColor=white" alt="Tauri" />
+      <img src="https://img.shields.io/badge/SvelteKit-FF3E00?style=flat-square\&logo=svelte\&logoColor=white" alt="SvelteKit" />
+      <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square\&logo=typescript\&logoColor=white" alt="TypeScript" />
+      <img src="https://img.shields.io/badge/Status-In%20Development-eab308?style=flat-square" alt="Status" />
+  </p>
+</div>
 
-[VS Code](https://code.visualstudio.com/) + [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer).
+---
+
+## О проекте
+
+**I·TEN** — это нативный десктопный клиент для соцсети **SpaceTen**, созданный для комфортного ежедневного общения без привязки к вкладкам браузера.
+
+Вместо тяжёлого Chromium-бандла на Electron проект строится на **Tauri + SvelteKit + TypeScript**, благодаря чему клиент занимает минимум оперативной памяти и быстро запускается.
+
+---
+
+## Зачем нужен десктоп-клиент
+
+- **Чистый UX и отдельное окно** — SpaceTen больше не теряется среди десятков открытых вкладок браузера.
+- **Нативные уведомления и бейджи** — системные пуши и счётчик непрочитанных сообщений на иконке приложения работают стабильнее браузерных и не режутся настройками сайта.
+- **Автозапуск и работа в трее** — клиент может стартовать вместе с системой и висеть в трее, доставляя сообщения и уведомления даже при закрытом браузере.
+- **Оффлайн-режим и локальное кэширование** — быстрый доступ к уже загруженным диалогам, медиа и истории без лишних повторных запросов.
+- **Без конфликтов с расширениями** — изолированная среда избавляет от багов вёрстки и скриптов, которые вызывают сторонние браузерные плагины.
+
+---
+
+## Ключевые особенности
+
+- **Глобальные кастомные темы** — поддержка пользовательских CSS-тем (точечное переопределение селекторов), применяемых ко всему интерфейсу клиента целиком.
+- **Прямая работа с API SpaceTen** — быстрые запросы без лишних прослоек браузера.
+- **Лёгкий вес и нативность** — использование системного WebView и Rust-бэкенда Tauri.
+
+---
+
+## Технологический стек
+
+| Слой               | Технологии                                    |
+| :----------------- | :-------------------------------------------- |
+| **Desktop / Core** | Tauri (Rust)                                  |
+| **Frontend**       | SvelteKit, TypeScript, Vite                   |
+| **Styling**        | CSS + система пользовательских глобальных тем |
+
+---
+
+## Локальный запуск для разработки
+
+### Требования
+
+- [Node.js](https://nodejs.org/) (LTS)
+- [Rust & Cargo](https://www.rust-lang.org/tools/install)
+- Системные зависимости для [Tauri](https://v2.tauri.app/start/prerequisites/)
+
+### Установка и старт
+
+```bash
+# Клонировать репозиторий
+git clone https://github.com/jhayu/iten.git
+cd iten
+
+# Установить зависимости
+npm install
+
+# Запустить в режиме разработки
+npm run tauri dev
+```
+
+### Сборка релиза
+
+```bash
+npm run tauri build
+```
+
+---
+
+## Планы и Roadmap
+
+- [x] Базовый каркас приложения (`Tauri + SvelteKit + TypeScript`)
+- [ ] Авторизация и управление сессией SpaceTen
+- [ ] Полноценный мессенджер (диалоги, треды, вложения, реакции)
+- [ ] Системный трей, автозапуск и бейдж непрочитанных сообщений
+- [ ] Локальное кэширование и оффлайн-просмотр
+- [ ] Движок глобальных пользовательских CSS-тем
+
+---
+
+## Обратная связь и идеи
+
+Проект развивается как инициатива сообщества. Если есть идеи по фичам, интерфейсу или предложения по интеграции с API — открывайте **Issue** или **Pull Request** в репозитории.
+
+Если есть прямые предложения, то пишите мне в личку SpaceTen — @**doodl**
+
+> **Disclaimer:** Неофициальный клиент сообщества, не аффилирован напрямую с командой разработки SpaceTen.

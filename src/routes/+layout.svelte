@@ -4,9 +4,7 @@
     import { page } from '$app/state';
     import { fetch } from '@tauri-apps/plugin-http';
 
-	 // TODO: вынести константы API_URL в отдельный файл конфигурации (например, src/lib/config.ts)
-    const API_URL = 'https://144.31.192.138/api/v1';
-
+	import { API_URL, DEFAULT_HEADERS } from '$lib/config';
 
     let { children } = $props();
     let isChecking = $state(true);
@@ -18,12 +16,7 @@
       try {
         const res = await fetch(`${API_URL}/auth/me`, {
           method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Spaceten-Request': '1',
-            'Origin': 'https://144.31.192.138',
-            'Referer': 'https://144.31.192.138'
-          }
+          headers: DEFAULT_HEADERS
         });
 
         if (res.ok) {

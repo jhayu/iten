@@ -1,12 +1,13 @@
 <script lang="ts">
-    import { onMount } from 'svelte';
+    import './login.css';
+
+    import { onMount, onDestroy } from 'svelte';
     import { goto } from '$app/navigation';
-    import { fetch } from '@tauri-apps/plugin-http';
     import { openUrl } from '@tauri-apps/plugin-opener';
 
-    // TODO: вынести константы API_URL и REGISTER_URL в отдельный файл конфигурации (например, src/lib/config.ts)
-    const API_URL = 'https://144.31.192.138/api/v1';
-    const REGISTER_URL = 'https://144.31.192.138/signup';
+    import { REGISTER_URL, CAPTCHA_TTL_MS } from '$lib/config';
+    import { getCaptcha, login } from '$lib/api/auth';
+    import { ApiError, NetworkError } from '$lib/api/client';
 
     let email = $state('');
     let password = $state('');
@@ -15,9 +16,29 @@
     let captchaImage = $state('');
 
     let showPassword = $state(false);
-    let showCaptchaPreview = $state(false);
+    let captchaInvalid = $state(false);
+    let captchaExpired = $state(false);
     let error = $state('');
     let loading = $state(false);
+
+    let captchaTimer: ReturnType<typeof setTimeout> | null = null;
+
+    function clearCaptchaTimer() {
+        if (captchaTimer) {
+            clearTimeout(captchaTimer);
+            captchaTimer = null;
+        }
+    }
+
+    function scheduleCaptchaRefresh() {
+        clearCaptchaTimer();
+        captchaTimer = setTimeout(() => {
+            captchaExpired = true;
+            captchaInvalid = true;
+            error = 'Время действия капчи истекло, обновляем...';
+            void loadCaptcha({ preserveExpiredNotice: true });
+        }, CAPTCHA_TTL_MS);
+    }
 
     async function openRegisterInBrowser() {
         try {
@@ -27,32 +48,44 @@
         }
     }
 
-    async function loadCaptcha() {
+    async function loadCaptcha(options: {
+        keepInvalid?: boolean;
+        preserveExpiredNotice?: boolean;
+    } = {}) {
+        const { keepInvalid = false, preserveExpiredNotice = false } = options;
+
         try {
-            const res = await fetch(`${API_URL}/auth/captcha`, {
-                method: 'GET',
-                headers: {
-                    'X-Spaceten-Request': '1',
-                    'Origin': 'https://144.31.192.138',
-                    'Referer': 'https://144.31.192.138'
-                }
-            });
-            if (res.ok) {
-                const data = await res.json();
-                captchaId = data.id;
-                captchaImage = data.image;
-                captcha = '';
+            const data = await getCaptcha();
+            captchaId = data.id;
+            captchaImage = data.image;
+            captcha = '';
+
+            if (!keepInvalid) {
+                captchaInvalid = false;
+                captchaExpired = false;
                 error = '';
-            } else {
-                error = 'Не удалось загрузить капчу';
+            } else if (preserveExpiredNotice && captchaExpired) {
+                error = 'Капча обновилась — введите новый код';
             }
-        } catch (err) {
+
+            scheduleCaptchaRefresh();
+        } catch {
             error = 'Не удалось загрузить капчу';
         }
     }
 
+    function handleCaptchaInput() {
+        captchaInvalid = false;
+        captchaExpired = false;
+        if (error) error = '';
+    }
+
     onMount(() => {
-        loadCaptcha();
+        void loadCaptcha();
+    });
+
+    onDestroy(() => {
+        clearCaptchaTimer();
     });
 
     async function handleLogin(e: SubmitEvent) {
@@ -60,31 +93,47 @@
         loading = true;
         error = '';
 
-        try {
-            const res = await fetch(`${API_URL}/auth/login`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-Spaceten-Request': '1',
-                    'Origin': 'https://144.31.192.138',
-                    'Referer': 'https://144.31.192.138'
-                },
-                body: JSON.stringify({
-                    email,
-                    password,
-                    captcha,
-                    captcha_id: captchaId
-                })
-            });
+        if (!captchaId || captchaExpired) {
+            await loadCaptcha({ keepInvalid: true });
+            captchaInvalid = true;
+            error = 'Капча устарела, загружена новая — введите код заново';
+            loading = false;
+            return;
+        }
 
-            if (res.ok) {
-                await goto('/');
-            } else {
-                error = 'Неверный логин, пароль или капча';
-                await loadCaptcha();
-            }
+        try {
+            await login({ email, password, captcha, captchaId });
+
+            clearCaptchaTimer();
+            captchaInvalid = false;
+            captchaExpired = false;
+            await goto('/');
         } catch (err) {
-            error = 'Не удалось подключиться к серверу';
+            if (err instanceof ApiError) {
+                const detail = err.detail;
+                const expiredByServer =
+                    err.status === 400 &&
+                    /expired|invalid|not found/i.test(detail) &&
+                    !/incorrect captcha/i.test(detail);
+
+                captchaInvalid = true;
+                captchaExpired = expiredByServer;
+
+                if (expiredByServer) {
+                    error = 'Капча устарела — выдана новая, введите её';
+                } else if (err.status === 400 && detail === 'Incorrect CAPTCHA.') {
+                    error = 'Неверная капча — выдана новая';
+                } else {
+                    error = 'Неверный логин, пароль или капча';
+                }
+
+                await loadCaptcha({ keepInvalid: true });
+            } else if (err instanceof NetworkError) {
+                error = err.message;
+            } else {
+                error = 'Что-то пошло не так';
+                console.error(err);
+            }
         } finally {
             loading = false;
         }
@@ -185,12 +234,12 @@
         <form class="auth-form" onsubmit={handleLogin}>
             <!-- поле ввода жмайллл -->
             <div class="input-group">
-                <span class="input-icon left" aria-hidden="true">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="8" r="4"></circle>
-                        <path d="M20 21a8 8 0 0 0-16 0"></path>
-                    </svg>
-                </span>
+				<span class="input-icon left" aria-hidden="true">
+					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+						<circle cx="12" cy="8" r="4"></circle>
+						<path d="M20 21a8 8 0 0 0-16 0"></path>
+					</svg>
+				</span>
                 <input
                     type="email"
                     bind:value={email}
@@ -238,31 +287,27 @@
             </div>
 
             <!-- поле ввода каптчи -->
-            <div class="input-group">
-                <button
-                    type="button"
-                    class="input-icon left action-btn"
-                    onclick={() => (showCaptchaPreview = !showCaptchaPreview)}
-                    title="Показать/скрыть картинку капчи"
-                    aria-label="Показать или скрыть картинку капчи"
-                >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="9"></circle>
-                        <path d="m9 12 2 2 4-4"></path>
-                    </svg>
-                </button>
+            <div class="input-group" class:is-invalid={captchaInvalid || captchaExpired}>
+				<span class="input-icon left" aria-hidden="true">
+					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+						<circle cx="12" cy="12" r="9"></circle>
+						<path d="m9 12 2 2 4-4"></path>
+					</svg>
+				</span>
                 <input
                     type="text"
                     bind:value={captcha}
+                    oninput={handleCaptchaInput}
                     placeholder="Captcha"
                     maxlength="6"
                     autocomplete="off"
+                    aria-invalid={captchaInvalid || captchaExpired}
                     required
                 />
                 <button
                     type="button"
                     class="input-icon right action-btn"
-                    onclick={loadCaptcha}
+                    onclick={() => void loadCaptcha()}
                     title="Обновить капчу"
                     aria-label="Обновить капчу"
                 >
@@ -275,17 +320,17 @@
                 </button>
             </div>
 
-            <!-- отрисовка картинки капчи: показывается по клику на иконку слева или при ошибке -->
+            <!-- отрисовка картинки капчи -->
             {#if captchaImage}
-                <div class="captcha-box">
-                    <img
-                        src={captchaImage}
-                        alt="Капча"
-                        onclick={loadCaptcha}
-                        title="Нажмите, чтобы обновить"
-                    />
-                </div>
-            {/if}
+				<div class="captcha-box" class:is-invalid={captchaInvalid || captchaExpired}>
+					<img
+						src={captchaImage}
+						alt="Капча"
+						onclick={() => void loadCaptcha()}
+						title="Нажмите, чтобы обновить"
+					/>
+				</div>
+			{/if}
 
             {#if error}
                 <p class="error-msg">{error}</p>
@@ -319,390 +364,3 @@
         </button>
     </footer>
 </div>
-
-<!-- пиздец, тяжело мне дается это всё -->
-<style>
-    :global(body) {
-        margin: 0;
-        background-color: #0d0e11;
-        color: #f3f4f6;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-    }
-
-    .auth-page {
-        position: relative;
-        min-height: 100dvh;
-        width: 100%;
-        background-color: #0d0e11;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        overflow-x: clip;
-        padding: clamp(14px, 3vw, 24px) clamp(16px, 3.5vw, 28px);
-        box-sizing: border-box;
-    }
-
-    .bg-decor {
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-        overflow: hidden;
-        z-index: 0;
-    }
-
-    .circle {
-        position: absolute;
-        border-radius: 50%;
-        border: 1px solid rgba(255, 255, 255, 0.045);
-    }
-
-    .circle-1 {
-        width: clamp(280px, 42vw, 560px);
-        height: clamp(280px, 42vw, 560px);
-        top: -140px;
-        right: -90px;
-    }
-
-    .circle-2 {
-        width: clamp(320px, 50vw, 680px);
-        height: clamp(320px, 50vw, 680px);
-        bottom: -180px;
-        left: -170px;
-    }
-
-    .circle-3 {
-        width: clamp(260px, 38vw, 520px);
-        height: clamp(260px, 38vw, 520px);
-        bottom: -160px;
-        right: -110px;
-    }
-
-    .dot {
-        position: absolute;
-        width: 5px;
-        height: 5px;
-        border-radius: 50%;
-        background: rgba(167, 139, 250, 0.45);
-    }
-
-    .dot-1 {
-        top: 20%;
-        right: 38%;
-    }
-
-    .dot-2 {
-        bottom: 39%;
-        left: 18%;
-    }
-
-    /* панели */
-    .top-bar,
-    .bottom-bar {
-        position: relative;
-        z-index: 2;
-        display: flex;
-        align-items: center;
-        flex-shrink: 0;
-    }
-
-    .top-bar {
-        justify-content: flex-end;
-        gap: 10px;
-    }
-
-    .icon-btn,
-    .lang-select {
-        height: 34px;
-        border-radius: 999px;
-        background: rgba(24, 26, 31, 0.9);
-        border: 1px solid rgba(255, 255, 255, 0.07);
-        color: #d1d5db;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 12px;
-        flex-shrink: 0;
-    }
-
-    .icon-btn {
-        width: 34px;
-        padding: 0;
-        cursor: pointer;
-    }
-
-    .lang-select {
-        padding: 0 12px;
-        gap: 6px;
-        font-weight: 500;
-    }
-
-    /* кнопки регистр */
-    .signup-link {
-        appearance: none;
-        -webkit-appearance: none;
-        background: transparent;
-        border: none;
-        padding: 4px 8px;
-        margin-top: 6px;
-        align-self: center;
-        font-family: inherit;
-        font-size: 12px;
-        font-weight: 400;
-        line-height: 1.4;
-        color: #9ca3af;
-        cursor: pointer;
-        border-radius: 6px;
-        transition: color 0.15s ease, background-color 0.15s ease;
-    }
-
-    .signup-link:hover {
-        color: #f3f4f6;
-        background: rgba(255, 255, 255, 0.04);
-    }
-
-    .signup-link:focus-visible {
-        outline: 1px solid rgba(255, 255, 255, 0.35);
-        outline-offset: 2px;
-    }
-    /* центр. карточка */
-    .auth-container {
-        position: relative;
-        z-index: 2;
-        width: 100%;
-        max-width: 340px;
-        margin: auto;
-        padding: 16px 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-    }
-
-    .brand {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        margin-bottom: clamp(20px, 4vh, 28px);
-        width: 100%;
-    }
-
-    .logo-svg {
-        width: clamp(150px, 48vw, 190px);
-        max-width: 100%;
-        height: auto;
-        color: #ffffff;
-        margin-bottom: 14px;
-    }
-
-    .subtitle {
-        margin: 0;
-        font-size: clamp(15px, 2.2vw, 16px);
-        font-weight: 600;
-        color: #f3f4f6;
-        letter-spacing: -0.01em;
-        text-align: center;
-    }
-
-    /* форма */
-    .auth-form {
-        width: 100%;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-    }
-
-    .input-group {
-        position: relative;
-        display: flex;
-        align-items: center;
-        width: 100%;
-        min-height: 44px;
-        height: 44px;
-        border-radius: 999px;
-        background: rgba(23, 25, 30, 0.92);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        transition: border-color 0.18s ease, background-color 0.18s ease;
-        box-sizing: border-box;
-    }
-
-    .input-group:focus-within {
-        border-color: rgba(255, 255, 255, 0.24);
-        background: rgba(28, 30, 36, 0.96);
-    }
-
-    .input-group input {
-        width: 100%;
-        min-width: 0;
-        height: 100%;
-        border: none;
-        outline: none;
-        background: transparent;
-        color: #f3f4f6;
-        /* 16пх на тач-экрана предотвращает автозум инпутов в вебвьюхах и айос */
-        font-size: 16px;
-        padding: 0 40px;
-        box-sizing: border-box;
-    }
-
-    @media (min-width: 768px) and (hover: hover) {
-        .input-group input {
-            font-size: 13px;
-        }
-    }
-
-    .input-group input::placeholder {
-        color: #6b7280;
-    }
-
-    .input-icon {
-        position: absolute;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        color: #7c828d;
-    }
-
-    .input-icon.left {
-        left: 15px;
-    }
-
-    .input-icon.right {
-        right: 14px;
-    }
-
-    .action-btn {
-        background: transparent;
-        border: none;
-        padding: 4px;
-        cursor: pointer;
-        border-radius: 50%;
-        transition: color 0.15s ease;
-    }
-
-    .action-btn:hover {
-        color: #e5e7eb;
-    }
-
-    /* префью капчи */
-    .captcha-box {
-        display: flex;
-        justify-content: center;
-        padding: 6px;
-        border-radius: 14px;
-        background: rgba(23, 25, 30, 0.9);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        max-width: 100%;
-        box-sizing: border-box;
-    }
-
-    .captcha-box img {
-        max-width: 100%;
-        max-height: 48px;
-        height: auto;
-        border-radius: 8px;
-        cursor: pointer;
-        display: block;
-    }
-
-    .error-msg {
-        margin: 2px 4px;
-        font-size: 12px;
-        color: #f87171;
-        text-align: center;
-        overflow-wrap: anywhere;
-    }
-
-    /* кнопка Login */
-    .submit-btn {
-        margin-top: 10px;
-        width: 100%;
-        min-height: 44px;
-        height: 44px;
-        border-radius: 999px;
-        border: none;
-        background: #f9fafb;
-        color: #111827;
-        font-size: 13px;
-        font-weight: 600;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        cursor: pointer;
-        transition: transform 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
-    }
-
-    .submit-btn:hover:not(:disabled) {
-        background: #ffffff;
-    }
-
-    .submit-btn:active:not(:disabled) {
-        transform: scale(0.99);
-    }
-
-    .submit-btn:disabled {
-        opacity: 0.55;
-        cursor: not-allowed;
-    }
-
-    /* ссылка Sign up */
-    .signup-link {
-        margin-top: 6px;
-        padding: 4px 8px;
-        align-self: center;
-        font-size: 12px;
-        color: #9ca3af;
-        text-decoration: none;
-        transition: color 0.15s ease;
-    }
-
-    .signup-link:hover {
-        color: #f3f4f6;
-    }
-
-    /* кнопка внизу слева(настройки интерфейса) */
-    .config-btn {
-        background: transparent;
-        border: none;
-        padding: 6px 0;
-        color: #9ca3af;
-        font-size: 12px;
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        cursor: pointer;
-        transition: color 0.15s ease;
-    }
-
-    .config-btn:hover {
-        color: #e5e7eb;
-    }
-
-    /* адаптив зщцоиаипвргаиь с0фпсынгусышгрп шыгп. нет слов. дай бог шоб работало. */
-
-    @media (max-width: 480px) {
-        .auth-page {
-            padding: 14px 16px;
-        }
-
-        .dot-1,
-        .dot-2 {
-            display: none;
-        }
-    }
-
-    @media (max-height: 620px) {
-        .auth-container {
-            margin: 12px auto;
-            padding: 8px 0;
-        }
-
-        .brand {
-            margin-bottom: 16px;
-        }
-
-        .logo-svg {
-            width: 140px;
-            margin-bottom: 8px;
-        }
-    }
-</style>

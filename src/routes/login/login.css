@@ -1,0 +1,405 @@
+
+/* пиздец, тяжело мне дается это всё */
+    html,
+    body {
+        margin: 0;
+        min-height: 100%;
+        background-color: #0d0e11;
+    }
+
+    body {
+        color: #f3f4f6;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    .auth-page {
+        position: relative;
+        min-height: 100dvh;
+        width: 100%;
+        background-color: #0d0e11;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        overflow-x: clip;
+        padding: clamp(14px, 3vw, 24px) clamp(16px, 3.5vw, 28px);
+        box-sizing: border-box;
+    }
+
+    .bg-decor {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        overflow: hidden;
+        z-index: 0;
+    }
+
+    .circle {
+        position: absolute;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.045);
+    }
+
+    .circle-1 {
+        width: clamp(280px, 42vw, 560px);
+        height: clamp(280px, 42vw, 560px);
+        top: -140px;
+        right: -90px;
+    }
+
+    .circle-2 {
+        width: clamp(320px, 50vw, 680px);
+        height: clamp(320px, 50vw, 680px);
+        bottom: -180px;
+        left: -170px;
+    }
+
+    .circle-3 {
+        width: clamp(260px, 38vw, 520px);
+        height: clamp(260px, 38vw, 520px);
+        bottom: -160px;
+        right: -110px;
+    }
+
+    .dot {
+        position: absolute;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: rgba(167, 139, 250, 0.45);
+    }
+
+    .dot-1 {
+        top: 20%;
+        right: 38%;
+    }
+
+    .dot-2 {
+        bottom: 39%;
+        left: 18%;
+    }
+
+    /* панели */
+    .top-bar,
+    .bottom-bar {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+    }
+
+    .top-bar {
+        justify-content: flex-end;
+        gap: 10px;
+    }
+
+    .icon-btn,
+    .lang-select {
+        height: 34px;
+        border-radius: 999px;
+        background: rgba(24, 26, 31, 0.9);
+        border: 1px solid rgba(255, 255, 255, 0.07);
+        color: #d1d5db;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        flex-shrink: 0;
+    }
+
+    .icon-btn {
+        width: 34px;
+        padding: 0;
+        cursor: pointer;
+    }
+
+    .lang-select {
+        padding: 0 12px;
+        gap: 6px;
+        font-weight: 500;
+    }
+
+    /* кнопки регистр */
+    .signup-link {
+        appearance: none;
+        -webkit-appearance: none;
+        background: transparent;
+        border: none;
+        padding: 4px 8px;
+        margin-top: 6px;
+        align-self: center;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1.4;
+        color: #9ca3af;
+        cursor: pointer;
+        border-radius: 6px;
+        transition: color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .signup-link:hover {
+        color: #f3f4f6;
+        background: rgba(255, 255, 255, 0.04);
+    }
+
+    .signup-link:focus-visible {
+        outline: 1px solid rgba(255, 255, 255, 0.35);
+        outline-offset: 2px;
+    }
+    /* центр. карточка */
+    .auth-container {
+        position: relative;
+        z-index: 2;
+        width: 100%;
+        max-width: 340px;
+        margin: auto;
+        padding: 16px 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+
+    .brand {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        margin-bottom: clamp(20px, 4vh, 28px);
+        width: 100%;
+    }
+
+    .logo-svg {
+        width: clamp(150px, 48vw, 190px);
+        max-width: 100%;
+        height: auto;
+        color: #ffffff;
+        margin-bottom: 14px;
+    }
+
+    .subtitle {
+        margin: 0;
+        font-size: clamp(15px, 2.2vw, 16px);
+        font-weight: 600;
+        color: #f3f4f6;
+        letter-spacing: -0.01em;
+        text-align: center;
+    }
+
+    /* форма */
+    .auth-form {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .input-group {
+        position: relative;
+        display: flex;
+        align-items: center;
+        width: 100%;
+        min-height: 44px;
+        height: 44px;
+        border-radius: 999px;
+        background: rgba(23, 25, 30, 0.92);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        transition: border-color 0.18s ease, background-color 0.18s ease;
+        box-sizing: border-box;
+    }
+
+    .input-group:focus-within {
+        border-color: rgba(255, 255, 255, 0.24);
+        background: rgba(28, 30, 36, 0.96);
+    }
+
+    .input-group input {
+        width: 100%;
+        min-width: 0;
+        height: 100%;
+        border: none;
+        outline: none;
+        background: transparent;
+        color: #f3f4f6;
+        /* 16пх на тач-экрана предотвращает автозум инпутов в вебвьюхах и айос */
+        font-size: 16px;
+        padding: 0 40px;
+        box-sizing: border-box;
+    }
+
+    @media (min-width: 768px) and (hover: hover) {
+        .input-group input {
+            font-size: 13px;
+        }
+    }
+
+    .input-group input::placeholder {
+        color: #6b7280;
+    }
+
+    .input-icon {
+        position: absolute;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #7c828d;
+    }
+
+    .input-icon.left {
+        left: 15px;
+    }
+
+    .input-icon.right {
+        right: 14px;
+    }
+
+    .action-btn {
+        background: transparent;
+        border: none;
+        padding: 4px;
+        cursor: pointer;
+        border-radius: 50%;
+        transition: color 0.15s ease;
+    }
+
+    .action-btn:hover {
+        color: #e5e7eb;
+    }
+
+    /* префью капчи */
+    .captcha-box {
+        display: flex;
+        justify-content: center;
+        padding: 6px;
+        border-radius: 14px;
+        background: rgba(23, 25, 30, 0.9);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .captcha-box img {
+        max-width: 100%;
+        max-height: 48px;
+        height: auto;
+        border-radius: 8px;
+        cursor: pointer;
+        display: block;
+    }
+
+    .error-msg {
+        margin: 2px 4px;
+        font-size: 12px;
+        color: #f87171;
+        text-align: center;
+        overflow-wrap: anywhere;
+    }
+
+    /* кнопка Login */
+    .submit-btn {
+        margin-top: 10px;
+        width: 100%;
+        min-height: 44px;
+        height: 44px;
+        border-radius: 999px;
+        border: none;
+        background: #f9fafb;
+        color: #111827;
+        font-size: 13px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        transition: transform 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .submit-btn:hover:not(:disabled) {
+        background: #ffffff;
+    }
+
+    .submit-btn:active:not(:disabled) {
+        transform: scale(0.99);
+    }
+
+    .submit-btn:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+
+    /* ссылка Sign up */
+    .signup-link {
+        margin-top: 6px;
+        padding: 4px 8px;
+        align-self: center;
+        font-size: 12px;
+        color: #9ca3af;
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    .signup-link:hover {
+        color: #f3f4f6;
+    }
+
+    /* кнопка внизу слева(настройки интерфейса) */
+    .config-btn {
+        background: transparent;
+        border: none;
+        padding: 6px 0;
+        color: #9ca3af;
+        font-size: 12px;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        cursor: pointer;
+        transition: color 0.15s ease;
+    }
+
+    .config-btn:hover {
+        color: #e5e7eb;
+    }
+
+    /* адаптив зщцоиаипвргаиь с0фпсынгусышгрп шыгп. нет слов. дай бог шоб работало. */
+
+    @media (max-width: 480px) {
+        .auth-page {
+            padding: 14px 16px;
+        }
+
+        .dot-1,
+        .dot-2 {
+            display: none;
+        }
+    }
+
+    @media (max-height: 620px) {
+        .auth-container {
+            margin: 12px auto;
+            padding: 8px 0;
+        }
+
+        .brand {
+            margin-bottom: 16px;
+        }
+
+        .logo-svg {
+            width: 140px;
+            margin-bottom: 8px;
+        }
+    }
+
+    .cursor-pointer-none {
+        cursor: default !important;
+    }
+
+    /* откл второй глазик */
+    input[type="password"]::-ms-reveal,
+    input[type="password"]::-ms-clear {
+        display: none;
+    }
+
+    input::-webkit-credentials-auto-fill-button,
+    input::-webkit-caps-lock-indicator {
+        display: none !important;
+    }
